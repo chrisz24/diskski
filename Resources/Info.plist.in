@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>__NAME__</string>
+	<key>CFBundleIdentifier</key>
+	<string>__BUNDLE_ID__</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>__NAME__</string>
+	<key>CFBundleDisplayName</key>
+	<string>__NAME__</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__BUILD__</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>__NAME__</string>
+	<!-- Scanning touches these TCC-protected folders. With Full Disk Access none of these prompts appear. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>__NAME__ measures how much space your Desktop uses.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>__NAME__ measures how much space your Documents use.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>__NAME__ measures how much space your Downloads use.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>__NAME__ measures disk usage.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>__NAME__ measures disk usage.</string>
+</dict>
+</plist>

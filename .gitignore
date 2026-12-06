@@ -1,0 +1,8 @@
+.build/
+dist/
+Resources/AppIcon.iconset/
+.DS_Store
+.swiftpm/
+PUBLISH-PLAN.md
+PERSONAL-SETUP.md
+local.mk

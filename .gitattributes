@@ -1,0 +1,6 @@
+# Kept in the local repo but left out of `git archive` (the published tree).
+council-arbiter/ export-ignore
+dev-council/ export-ignore
+numbers-council/ export-ignore
+design-council/ export-ignore
+scripts/capture.sh export-ignore
