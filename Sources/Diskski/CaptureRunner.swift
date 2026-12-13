@@ -164,30 +164,32 @@ enum CaptureRunner {
         let url = dir.appendingPathComponent("mac-\(screen)-\(mode).png")
         // ScreenCaptureKit's own-process content needs no Screen Recording permission and, unlike
         // cacheDisplay, renders materials (sidebar, inspector, toolbar) the way they look on screen.
-        if let content = try? await SCShareableContent.currentProcess,
-           let scWindow = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) {
-            let filter = SCContentFilter(desktopIndependentWindow: scWindow)
-            let config = SCStreamConfiguration()
-            let w = filter.contentRect.width * CGFloat(filter.pointPixelScale)
-            let h = filter.contentRect.height * CGFloat(filter.pointPixelScale)
-            guard w.isFinite, h.isFinite, w >= 1, h >= 1 else {
-                FileHandle.standardError.write(Data("capture: bad window size \(w)x\(h)\n".utf8))
-                return
-            }
-            config.width = Int(w)
-            config.height = Int(h)
-            config.showsCursor = false
-            if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) {
-                let rep = NSBitmapImageRep(cgImage: image)
-                try? rep.representation(using: .png, properties: [:])?.write(to: url)
-                FileHandle.standardError.write(Data("capture: saved \(screen)-\(mode)\n".utf8))
-                return
-            }
+        if let image = await captureImage(windowID: CGWindowID(window.windowNumber)) {
+            let rep = NSBitmapImageRep(cgImage: image)
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            FileHandle.standardError.write(Data("capture: saved \(screen)-\(mode)\n".utf8))
+            return
         }
         guard let view = window.contentView?.superview ?? window.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    // Older SDKs do not mark SCShareableContent as Sendable. Keep the entire
+    // ScreenCaptureKit operation together and pass only the image back to AppKit.
+    nonisolated private static func captureImage(windowID: CGWindowID) async -> CGImage? {
+        guard let content = try? await SCShareableContent.currentProcess,
+              let window = content.windows.first(where: { $0.windowID == windowID }) else { return nil }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let config = SCStreamConfiguration()
+        let w = filter.contentRect.width * CGFloat(filter.pointPixelScale)
+        let h = filter.contentRect.height * CGFloat(filter.pointPixelScale)
+        guard w.isFinite, h.isFinite, w >= 1, h >= 1 else { return nil }
+        config.width = Int(w)
+        config.height = Int(h)
+        config.showsCursor = false
+        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
     }
 
     private static func ms(_ t: TimeInterval) -> Int { Int(t * 1000) }
