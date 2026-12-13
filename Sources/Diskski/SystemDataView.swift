@@ -223,6 +223,10 @@ private struct LocationRow: View {
             if let elsewhere = row.countedIn {
                 Text("Counted under “\(elsewhere.title)” on the Overview.").font(.callout).foregroundStyle(.secondary)
             }
+            if row.id == "assets" {
+                DownloadedAssetControls()
+                Divider()
+            }
             ForEach(row.parts) { part in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -256,6 +260,64 @@ extension CategoryID {
         case .systemData: "System Data"
         case .otherVolumes: "Other volumes"
         case .notMeasured: "Not measured"
+        }
+    }
+}
+
+/// Only open system-owned controls. Never modify preferences or remove protected assets.
+private struct DownloadedAssetControls: View {
+    @Environment(AppModel.self) private var model
+    @State private var failedDestination: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider()
+            HStack {
+                Text("Manage downloads").font(.headline)
+                Spacer()
+                Button("Rescan", systemImage: "arrow.clockwise") { model.startScan() }
+                    .disabled(!model.canScan)
+            }
+            destination("Apple Intelligence & Siri", icon: "sparkles",
+                        hint: intelligenceHint,
+                        url: URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!)
+            destination("Downloaded voices", icon: "waveform",
+                        hint: "In Accessibility › Read & Speak, click ⓘ beside System voice, then the voice name. Swipe left on a downloaded voice and choose Delete.",
+                        url: URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent")!)
+            destination("Dictionaries", icon: "book",
+                        hint: "In Dictionary › Settings, uncheck sources you don’t use.",
+                        url: URL(fileURLWithPath: "/System/Applications/Dictionary.app"))
+            destination("Fonts", icon: "textformat",
+                        hint: "In Font Book, select an optional font and choose Deactivate or Remove if available. System fonts are protected.",
+                        url: URL(fileURLWithPath: "/System/Applications/Font Book.app"))
+        }
+        .controlSize(.small)
+        .alert("Couldn’t open \(failedDestination ?? "settings")", isPresented: Binding(
+            get: { failedDestination != nil }, set: { if !$0 { failedDestination = nil } }
+        )) { Button("OK") { failedDestination = nil } } message: {
+            Text("Follow the steps shown next to the button to open it manually.")
+        }
+    }
+
+    private var intelligenceHint: String {
+        if #available(macOS 27, *) {
+            return "In System Settings › Siri, choose Turn Off Siri and confirm. This also turns off Siri AI."
+        }
+        return "In System Settings › Apple Intelligence & Siri, turn off Apple Intelligence or Siri and confirm."
+    }
+
+    private func destination(_ title: String, icon: String, hint: String, url: URL) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon).frame(width: 20).foregroundStyle(.secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.medium)
+                Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button("Open", systemImage: "arrow.up.forward") {
+                if !NSWorkspace.shared.open(url) { failedDestination = title }
+            }
+            .accessibilityLabel("Open \(title)")
         }
     }
 }

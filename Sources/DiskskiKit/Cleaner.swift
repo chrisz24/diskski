@@ -80,7 +80,7 @@ public struct Cleaner: Sendable {
 
     /// Rejects relative paths and `.`/`..`/empty segments, then maps data-volume paths to Finder paths.
     func canonical(_ path: String) throws -> String {
-        guard path.hasPrefix("/") else { throw Refusal.notCanonical(path) }
+        guard path.hasPrefix("/"), !path.utf8.contains(0) else { throw Refusal.notCanonical(path) }
         let segments = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
         if path != "/", segments.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) { throw Refusal.notCanonical(path) }
         return DiskScanner.displayPath(path)
@@ -89,7 +89,7 @@ public struct Cleaner: Sendable {
     /// True when no component of `path` is a symbolic link (realpath gives the same path back).
     /// The firmlinked /private prefixes (/tmp, /var, /etc) may resolve to /private.
     static func resolvesToItself(_ path: String) -> Bool {
-        guard let resolved = realpath(path, nil) else { return true } // missing: nothing to follow
+        guard let resolved = realpath(path, nil) else { return false }
         defer { free(resolved) }
         let real = String(cString: resolved)
         return real == path || real == "/private" + path
@@ -105,10 +105,10 @@ public struct Cleaner: Sendable {
             var result: NSURL?
             try fileManager.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &result)
             out.moved.append(.init(from: path, to: result?.path))
-            Self.log.info("trashed \(path, privacy: .public)")
+            Self.log.info("trashed \(path, privacy: .private)")
         } catch {
             out.failures.append(.init(path: path, reason: Self.describe(error)))
-            Self.log.notice("refused or failed \(path, privacy: .public): \(Self.describe(error), privacy: .public)")
+            Self.log.notice("refused or failed \(path, privacy: .private): \(Self.describe(error), privacy: .private)")
         }
         return out
     }
@@ -119,7 +119,7 @@ public struct Cleaner: Sendable {
         var out = Outcome()
         do { try check(folder, contentsOnly: true) } catch {
             out.failures.append(.init(path: folder, reason: Self.describe(error)))
-            Self.log.notice("refused emptying \(folder, privacy: .public): \(Self.describe(error), privacy: .public)")
+            Self.log.notice("refused emptying \(folder, privacy: .private): \(Self.describe(error), privacy: .private)")
             return out
         }
         let items: [URL]
@@ -138,7 +138,7 @@ public struct Cleaner: Sendable {
                 out.failures.append(.init(path: item.path, reason: Self.describe(error)))
             }
         }
-        Self.log.info("emptied \(folder, privacy: .public) into the Trash: \(out.moved.count) moved, \(out.failures.count) failed")
+        Self.log.info("emptied \(folder, privacy: .private) into the Trash: \(out.moved.count) moved, \(out.failures.count) failed")
         return out
     }
 
@@ -175,6 +175,10 @@ public struct Cleaner: Sendable {
         for m in moved {
             guard let to = m.to else { continue }
             do {
+                for path in [to, m.from] {
+                    let parent = (try canonical(path) as NSString).deletingLastPathComponent
+                    guard Self.resolvesToItself(parent) else { throw Refusal.symlinkedFolder(path) }
+                }
                 if fileManager.fileExists(atPath: m.from) { throw CocoaError(.fileWriteFileExists) }
                 try fileManager.moveItem(atPath: to, toPath: m.from)
                 out.moved.append(.init(from: to, to: m.from))

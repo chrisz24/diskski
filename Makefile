@@ -44,8 +44,10 @@ export DIST_KEYCHAIN DIST_PW
 
 all: app
 
+app: SWIFT_FLAGS = -Xswiftc -DDISKSKI_DIAGNOSTICS
+
 build:
-	swift build -c $(CONFIG) --product $(NAME)
+	swift build -c $(CONFIG) --product $(NAME) $(SWIFT_FLAGS)
 
 bundle: build
 	@rm -rf "$(APP)"
@@ -66,11 +68,12 @@ app: bundle
 # Gatekeeper accepts (no AppleDouble files). Not notarized — `make notarize` does that, on request.
 release: check
 	@$(MAKE) --no-print-directory bundle APP="$(RELEASE_APP)"
+	@strip -S -x "$(RELEASE_APP)/Contents/MacOS/$(NAME)"
 	@id="$$(./scripts/distribution-keychain.sh identity)" || exit 1; \
 	codesign --force --options runtime --timestamp $(if $(DIST_KEYCHAIN),--keychain "$(DIST_KEYCHAIN)") --sign "$$id" \
 	    --entitlements Resources/Diskski.entitlements "$(RELEASE_APP)" && \
 	echo "signed $(RELEASE_APP) with '$$id'"
-	@codesign --verify --deep --strict --verbose=1 "$(RELEASE_APP)" 2>&1 | sed 's/^/  /'
+	@codesign --verify --deep --strict --verbose=1 "$(RELEASE_APP)"
 	@rm -f "$(RELEASE_ZIP)"
 	@ditto -c -k --norsrc --noextattr --keepParent "$(RELEASE_APP)" "$(RELEASE_ZIP)"
 	@echo "zipped → $(RELEASE_ZIP)"
@@ -82,9 +85,10 @@ notarize:
 	@[ -f "$(RELEASE_ZIP)" ] || { echo "no $(RELEASE_ZIP) — run 'make release' first"; exit 1; }
 	xcrun notarytool submit "$(RELEASE_ZIP)" --keychain-profile "$(NOTARY_PROFILE)" --wait
 	xcrun stapler staple "$(RELEASE_APP)"
+	xcrun stapler validate "$(RELEASE_APP)"
 	@rm -f "$(RELEASE_ZIP)"
 	@ditto -c -k --norsrc --noextattr --keepParent "$(RELEASE_APP)" "$(RELEASE_ZIP)"
-	@spctl -a -vv "$(RELEASE_APP)" 2>&1 | sed 's/^/  /'
+	@spctl -a -vv "$(RELEASE_APP)"
 
 run: install
 	@open "$(INSTALL_DIR)/$(NAME).app"
@@ -121,3 +125,26 @@ clean:
 uninstall:
 	-@pkill -x $(NAME) 2>/dev/null || true
 	@rm -rf "$(INSTALL_DIR)/$(NAME).app"
+
+# Package the existing signed build without rebuilding it or losing its stapled ticket.
+DMGBUILD ?= dmgbuild
+RELEASE_DMG := $(RELEASE_DIR)/$(NAME)-$(VERSION).dmg
+.PHONY: dmg notarize-dmg
+dmg:
+	@codesign --verify --deep --strict "$(RELEASE_APP)"
+	@test "$$(plutil -extract CFBundleShortVersionString raw "$(RELEASE_APP)/Contents/Info.plist")" = "$(VERSION)"
+	swift scripts/dmg-background.swift "$(DIST)/installer"
+	"$(DMGBUILD)" -s scripts/dmg-settings.py -D app="$(RELEASE_APP)" -D background="$(DIST)/installer.png" "$(NAME)" "$(RELEASE_DMG)"
+	@id="$$(./scripts/distribution-keychain.sh identity)" || exit 1; \
+	codesign --force --timestamp $(if $(DIST_KEYCHAIN),--keychain "$(DIST_KEYCHAIN)") --sign "$$id" "$(RELEASE_DMG)"
+	@codesign --verify --strict "$(RELEASE_DMG)"
+	@hdiutil verify "$(RELEASE_DMG)"
+	@cd "$(RELEASE_DIR)" && shasum -a 256 "$(NAME)-$(VERSION).dmg" > "$(NAME)-$(VERSION).dmg.sha256"
+
+notarize-dmg:
+	@test -n "$(NOTARY_PROFILE)"
+	xcrun notarytool submit "$(RELEASE_DMG)" --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple "$(RELEASE_DMG)"
+	xcrun stapler validate "$(RELEASE_DMG)"
+	spctl -a -t open --context context:primary-signature -vv "$(RELEASE_DMG)"
+	@cd "$(RELEASE_DIR)" && shasum -a 256 "$(NAME)-$(VERSION).dmg" > "$(NAME)-$(VERSION).dmg.sha256"

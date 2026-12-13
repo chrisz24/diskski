@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — 2026-12-13
+- Install by dragging Diskski onto Applications in the new disk image.
+- Open Siri, voice, dictionary and font controls from System Data, then rescan to check disk usage.
+- Protect synced folders, app data and media libraries when a subfolder looks like build output.
+- Refuse cleanup when a folder path cannot be verified and check for redirected folders before Undo.
+- Restrict scan-cache permissions, reject malformed cache entries and mark file paths private in cleanup logs.
+- Omit report and screenshot commands from distribution builds. Local screenshot mode no longer touches Downloads.
+
 ## 0.1.0 — 2026-12-05
 First release.
 - Overview of disk usage by category, reconciled with what the disk reports.

@@ -7,6 +7,7 @@ struct DiskskiApp: App {
     @State private var model = AppModel()
 
     init() {
+        #if DEBUG || DISKSKI_DIAGNOSTICS
         _ = CaptureRunner.launchedAt
         // `Diskski --report [path]` prints the Clean Up list as text and exits (for auditing the rules).
         let args = CommandLine.arguments
@@ -23,6 +24,7 @@ struct DiskskiApp: App {
             }
             exit(0)
         }
+        #endif
     }
 
     var body: some Scene {
@@ -32,7 +34,9 @@ struct DiskskiApp: App {
                 .frame(minWidth: 900, minHeight: 600)
                 .task {
                     WindowPlacement.bringOnScreen()
+                    #if DEBUG || DISKSKI_DIAGNOSTICS
                     if CaptureRunner.directory != nil { await CaptureRunner.run(model: model); return }
+                    #endif
                     await model.launch()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

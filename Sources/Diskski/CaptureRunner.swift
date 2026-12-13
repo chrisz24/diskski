@@ -1,3 +1,4 @@
+#if DEBUG || DISKSKI_DIAGNOSTICS
 import AppKit
 import SwiftUI
 import DiskskiKit
@@ -43,14 +44,6 @@ enum CaptureRunner {
         window.setContentSize(NSSize(width: 1200, height: 780))
         window.center()
 
-        // A sample installer so the capture can show a real move and Undo without touching the owner's files.
-        let sample = model.home + "/Downloads/diskski-capture-sample.dmg"
-        if !FileManager.default.fileExists(atPath: sample) {
-            var bytes = [UInt8](repeating: 0, count: 60_000_000)
-            for i in stride(from: 0, to: bytes.count, by: 4096) { bytes[i] = UInt8.random(in: 0...255) }
-            FileManager.default.createFile(atPath: sample, contents: Data(bytes))
-        }
-
         // First-run state (nothing on screen yet), then wait for the scan.
         let scanStart = Date()
         if !model.scanning { model.startScan() }
@@ -63,7 +56,7 @@ enum CaptureRunner {
 
         // Later launches: the saved scan loads before the first frame, then a rescan runs behind it.
         if let root = model.root {
-            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("diskski-capture-cache.bin")
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("diskski-\(UUID().uuidString).bin")
             try? ScanCache.save(root, scannedAt: Date(), to: tmp)
             let clock = ContinuousClock()
             var loaded: ScanCache.Snapshot?
@@ -121,15 +114,15 @@ enum CaptureRunner {
             model.largeFileSelection = Set(model.largestFiles.prefix(1).map(\.id))
             await snap(window, dir, "largefiles", mode)
 
-            // A real move of the sample file, then Undo.
+            // Illustrate the banner without creating, moving or deleting anything in Downloads.
             reset(model)
             model.section = .cleanup
-            if let node = model.root?.node(at: sample) {
-                await model.trash([node])
-                await snap(window, dir, "cleanup-banner", mode)
-                await model.undoLastMove()
-                await snap(window, dir, "cleanup-undone", mode)
-            }
+            model.banner = AppModel.Banner(kind: .success, headline: "60 MB moved to the Trash",
+                                           detail: "Empty the Trash to free the space, or Undo to put it back.",
+                                           offerEmptyTrash: true)
+            await snap(window, dir, "cleanup-banner", mode)
+            reset(model)
+            await snap(window, dir, "cleanup-undone", mode)
             if mode == "light" {
                 // What a partly failed move looks like (illustrative failures).
                 reset(model)
@@ -153,7 +146,6 @@ enum CaptureRunner {
         }
 
         reset(model)
-        try? FileManager.default.removeItem(atPath: sample) // terminate() below skips any defer
         try? feel.joined(separator: "\n").appending("\n").write(to: dir.appendingPathComponent("feel.md"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
     }
@@ -200,3 +192,4 @@ enum CaptureRunner {
 
     private static func ms(_ t: TimeInterval) -> Int { Int(t * 1000) }
 }
+#endif

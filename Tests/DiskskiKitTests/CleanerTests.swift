@@ -21,7 +21,7 @@ struct CleanerRefusalTests {
         #expect(fm.trashed.isEmpty && out.failures.count == 1)
     }
 
-    @Test("non-canonical paths", arguments: ["/Users/test/Downloads/../Library", "Users/test/x", "/Users/test//Library", "/Users/test/./Library"])
+    @Test("non-canonical paths", arguments: ["/Users/test/Downloads/../Library", "Users/test/x", "/Users/test//Library", "/Users/test/./Library", "/Users/test/Downloads/a\0.dmg"])
     func notCanonical(_ p: String) {
         #expect(throws: Cleaner.Refusal.notCanonical(p)) { try cleaner.check(p, contentsOnly: false) }
     }
@@ -42,8 +42,28 @@ struct CleanerRefusalTests {
         #expect(throws: Cleaner.Refusal.useEmptyTrash) { try cleaner.check("/Users/test/.Trash", contentsOnly: true) }
     }
 
+    @Test("Build names cannot override protected data", arguments: [
+        "Library/Mail/DerivedData", "Library/Mobile Documents/project/node_modules",
+        "Library/CloudStorage/provider/DerivedData", "Library/Keychains/DerivedData",
+        "Pictures/Album.photoslibrary/node_modules", "Applications/Editor.app/DerivedData",
+        "Music/Collection.musiclibrary/node_modules", "Movies/Project.fcpbundle/DerivedData",
+    ])
+    func protectedBuildNames(_ relative: String) {
+        let v = verdict(testHome + "/" + relative)
+        #expect(!v.canTrash)
+        #expect(v.suggest == nil)
+    }
+
+    @Test func unresolvedParentIsRefused() {
+        let t = TempDir()
+        let cleaner = Cleaner(classifier: SafetyClassifier(home: t.path))
+        #expect(throws: Cleaner.Refusal.self) { try cleaner.check(t.path + "/missing/node_modules", contentsOnly: false) }
+    }
+
     @Test func stillAcceptsBuildProducts() throws {
-        try cleaner.check("/Users/test/code/web/node_modules", contentsOnly: false)
+        let t = TempDir()
+        t.mkdir("code/web/node_modules")
+        try Cleaner(classifier: SafetyClassifier(home: t.path)).check(t.path + "/code/web/node_modules", contentsOnly: false)
     }
 }
 
@@ -111,6 +131,16 @@ struct CleanerTempHomeTests {
         #expect(throws: Cleaner.Refusal.symlinkedFolder(t.path + "/code/node_modules")) {
             try cleaner.check(t.path + "/code/node_modules", contentsOnly: false)
         }
+    }
+
+    @Test func undoRefusesRedirectedParent() throws {
+        let t = TempDir()
+        let source = t.write(".Trash/a.dmg", bytes: 10)
+        t.mkdir("Documents")
+        try FileManager.default.createSymbolicLink(atPath: t.path + "/Downloads", withDestinationPath: t.path + "/Documents")
+        let out = Cleaner(classifier: SafetyClassifier(home: t.path)).putBack([.init(from: t.path + "/Downloads/a.dmg", to: source)])
+        #expect(out.failures.count == 1)
+        #expect(FileManager.default.fileExists(atPath: source))
     }
 
     @Test func putBackSkipsATakenPlace() {

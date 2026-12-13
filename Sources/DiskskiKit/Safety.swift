@@ -305,9 +305,15 @@ public struct SafetyClassifier: Sendable {
                            action: rel == ".Trash" ? .emptyTrash : .none)
         }
 
-        // Developer build products next: they live in many places and are the biggest wins.
-        if let v = developerVerdict(rel, parts: parts) { return v }
-        if under("Library") { return libraryVerdict(rel, parts: parts, name: name, isDirectory: isDirectory) }
+        // A build-like name must never override the rules for synced data, app bundles or media.
+        if under("Library") {
+            let v = libraryVerdict(rel, parts: parts, name: name, isDirectory: isDirectory)
+            if !v.isSpecific, v.safety == .keep, parts.contains("node_modules"),
+               let packages = developerVerdict(rel, parts: parts) { return packages }
+            return v
+        }
+        if !["Pictures", "Music", "Movies", "Applications"].contains(parts[0]),
+           let v = developerVerdict(rel, parts: parts) { return v }
         if let v = dotFolderVerdict(rel) { return v }
 
         if under("Downloads") {

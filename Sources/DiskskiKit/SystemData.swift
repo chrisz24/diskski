@@ -62,8 +62,8 @@ public enum SystemDataCatalog {
             loc("var-db", "System databases", .macOS, ["/private/var/db"]),
             loc("spotlight", "Spotlight index", .macOS, ["/.Spotlight-V100"]),
             loc("doc-versions", "Document versions", .macOS, ["/.DocumentRevisions-V100"]),
-            loc("assets", "macOS downloadable assets (voices, Apple Intelligence, fonts)", .macOS, ["/System/Library/AssetsV2", "/System/Library/Assets"],
-                verdict: Verdict(.system, "macOS assets", "Language models, voices, dictionaries and fonts macOS downloads on demand. Turning features off (for example Apple Intelligence or extra Siri voices) lets macOS remove them.")),
+            loc("assets", "macOS downloadable assets", .macOS, ["/System/Library/AssetsV2", "/System/Library/Assets"],
+                verdict: Verdict(.system, "macOS assets", "This total includes language models, voices, dictionaries and fonts. macOS decides when to free space. Turning off a feature may leave some downloads in place.")),
         ]
     }
 }

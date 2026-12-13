@@ -41,7 +41,9 @@ The rules live in [`Sources/DiskskiKit/Safety.swift`](Sources/DiskskiKit/Safety.
 ## Install
 
 ### Download
-Get `Diskski-<version>.zip` from [Releases](../../releases), unzip it and drag **Diskski.app** to Applications. Release builds are signed with a Developer ID and notarized by Apple.
+1. Download `Diskski-<version>.dmg` from [Releases](https://github.com/chrisz24/diskski/releases).
+2. Open the disk image and drag **Diskski** onto the **Applications** shortcut.
+3. Eject the disk image and open Diskski from Applications.
 
 ### Build from source
 ```sh
@@ -61,9 +63,10 @@ Without Full Disk Access, macOS may ask separately for access to Desktop, Docume
 ## Usage
 - Open the app; the first scan of a full disk takes about a minute. Use the ↻ button to rescan.
 - **Clean Up** › tick items (or **Select All Safe**, ⌘A) › **Move to Trash…** (⌘⌫). Undo with ⌘Z.
+- **System Data** › **Managed by macOS** › **macOS downloadable assets** opens controls for Siri, voices, dictionaries and fonts. Make changes in the system app, then click **Rescan** to check usage.
 - **Browse**: double-click or Return opens a folder; ⌘[ / ⌘] go back and forward; ⌘↑ goes to the enclosing folder.
 
-Command line (from an installed build):
+Local builds installed with `make install` include two diagnostics. Their output can contain personal paths. GitHub release builds omit both commands.
 ```sh
 make report    # prints this Mac's Clean Up list as text, to audit the rules
 Diskski.app/Contents/MacOS/Diskski --capture DIR   # renders every screen (light and dark) into DIR as PNGs
@@ -85,8 +88,12 @@ BUNDLE_ID := com.example.diskski
 
 ### Release build
 ```sh
-make release                          # Developer ID–signed zip in dist/release/
-make notarize NOTARY_PROFILE=notary   # upload to Apple, staple, re-zip
+# Packaging dependency only. Run in an active Python virtual environment.
+python3 -m pip install dmgbuild==2.0.0
+make release                          # test and sign the app
+make notarize NOTARY_PROFILE=notary   # submit the zipped app to Apple and staple it
+make dmg                              # build the signed drag-to-install disk image
+make notarize-dmg NOTARY_PROFILE=notary  # submit the DMG, staple and update its SHA-256
 ```
 `make release` uses the first **Developer ID Application** identity in your keychain (needs the paid Apple Developer Program). To sign from a keychain that isn't in your search list, set `DIST_KEYCHAIN` (its path) and `DIST_PW` (a file holding its password) in `local.mk`. `NOTARY_PROFILE` is a profile saved with `xcrun notarytool store-credentials`.
 

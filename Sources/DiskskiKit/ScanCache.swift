@@ -22,14 +22,36 @@ public enum ScanCache {
         w.u32(magic)
         w.f64(scannedAt.timeIntervalSince1970)
         write(root, &w)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try w.data.write(to: url, options: .atomic)
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        // Keep the inventory private even while writing or replacing an older cache.
+        let tmp = folder.appendingPathComponent(UUID().uuidString).path
+        let fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            try handle.write(contentsOf: w.data)
+            try handle.close()
+            guard rename(tmp, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } catch {
+            unlink(tmp)
+            throw error
+        }
     }
 
     public static func load(from url: URL = defaultURL) -> Snapshot? {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG,
+              st.st_uid == getuid(), st.st_nlink == 1,
+              st.st_mode & 0o077 == 0 || fchmod(fd, 0o600) == 0,
+              let data = try? handle.readToEnd() else { return nil }
         var r = Reader(data: data)
-        guard r.u32() == magic, let t = r.f64(), let root = read(&r, parent: nil), r.ok else { return nil }
+        guard r.u32() == magic, let t = r.f64(), t.isFinite, let root = read(&r, depth: 0), r.offset == data.count else { return nil }
         return Snapshot(root: root, scannedAt: Date(timeIntervalSince1970: t))
     }
 
@@ -48,12 +70,14 @@ public enum ScanCache {
         for c in n.children { write(c, &w) }
     }
 
-    private static func read(_ r: inout Reader, parent: FileNode?) -> FileNode? {
-        guard let name = r.string(), let flags = r.u8(), let size = r.i64(), let files = r.i64(),
-              let small = r.i64(), let smallCount = r.i64(), let unread = r.i64() else { return nil }
+    private static func read(_ r: inout Reader, depth: Int) -> FileNode? {
+        guard depth <= 512, let name = r.string(), !name.isEmpty, !name.utf8.contains(0),
+              depth == 0 || (!name.contains("/") && name != "." && name != ".."), let flags = r.u8(), let size = r.i64(), let files = r.i64(),
+              let small = r.i64(), let smallCount = r.i64(), let unread = r.i64(),
+              size >= 0, files >= 0, small >= 0, smallCount >= 0, unread >= 0 else { return nil }
         var modified: Date?
         if flags & 4 != 0 {
-            guard let m = r.f64() else { return nil }
+            guard let m = r.f64(), m.isFinite else { return nil }
             modified = Date(timeIntervalSince1970: m)
         }
         let n = FileNode(name: name, isDirectory: flags & 1 != 0, size: size, modified: modified)
@@ -63,10 +87,11 @@ public enum ScanCache {
         n.unreadable = flags & 2 != 0
         n.unreadableCount = Int(unread)
         n.totalsFinal = true
-        guard let count = r.u32() else { return nil }
+        // Even a node with an empty name needs 49 bytes of fixed fields.
+        guard let count = r.u32(), Int(count) <= (r.data.count - r.offset) / 49 else { return nil }
         n.children.reserveCapacity(Int(count))
         for _ in 0..<count {
-            guard let c = read(&r, parent: n) else { return nil }
+            guard let c = read(&r, depth: depth + 1) else { return nil }
             n.add(child: c)
         }
         return n

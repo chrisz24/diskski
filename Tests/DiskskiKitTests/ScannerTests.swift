@@ -186,6 +186,29 @@ struct ScanCacheTests {
         #expect(back.root.node(at: t.path + "/a")?.smallFilesCount == 1)
     }
 
+    @Test func privateCacheAndLegacyPermissions() throws {
+        let t = TempDir()
+        let file = URL(fileURLWithPath: t.path + "/new/cache.bin")
+        try ScanCache.save(FileNode(name: "/", isDirectory: true), scannedAt: Date(), to: file)
+        var st = stat()
+        #expect(stat(file.path, &st) == 0 && st.st_mode & 0o777 == 0o600)
+        #expect(chmod(file.path, 0o644) == 0)
+        #expect(ScanCache.load(from: file) != nil)
+        #expect(stat(file.path, &st) == 0 && st.st_mode & 0o777 == 0o600)
+        let link = URL(fileURLWithPath: t.path + "/link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        #expect(ScanCache.load(from: link) == nil)
+    }
+
+    @Test func malformedChildrenAreRejected() throws {
+        let t = TempDir()
+        let file = URL(fileURLWithPath: t.path + "/cache.bin")
+        let root = FileNode(name: "/", isDirectory: true)
+        root.add(child: FileNode(name: "../bad", isDirectory: false))
+        try ScanCache.save(root, scannedAt: Date(), to: file)
+        #expect(ScanCache.load(from: file) == nil)
+    }
+
     @Test func corruptOrMissingCacheIsIgnored() throws {
         let t = TempDir()
         #expect(ScanCache.load(from: URL(fileURLWithPath: t.path + "/none.bin")) == nil)
