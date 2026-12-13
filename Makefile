@@ -65,13 +65,18 @@ bundle: build
 	@cp "$(SPARKLE)/LICENSE" "$(CONTENTS)/Resources/Sparkle-LICENSE.txt"
 
 app: bundle
-	@./scripts/sign-app.sh "$(APP)" --force --options runtime --timestamp=none --sign "$(CODESIGN_IDENTITY)"
+	@./scripts/sign-app.sh "$(APP)" --force $(if $(filter -,$(CODESIGN_IDENTITY)),,--options runtime) --timestamp=none --sign "$(CODESIGN_IDENTITY)"
 	@echo "built $(APP) ($(VERSION), signed: $(CODESIGN_IDENTITY))"
 
 # A Developer ID build for other Macs: tested, hardened runtime, secure timestamp, zipped the way
 # Gatekeeper accepts (no AppleDouble files). Not notarized — `make notarize` does that, on request.
 release: check
-	@$(MAKE) --no-print-directory bundle APP="$(RELEASE_APP)"
+	@$(MAKE) --no-print-directory bundle APP="$(RELEASE_APP)" SWIFT_FLAGS="--arch arm64 --arch x86_64"
+	@minimum="$$(plutil -extract LSMinimumSystemVersion raw "$(RELEASE_APP)/Contents/Info.plist")" && \
+	for arch in arm64 x86_64; do \
+	    target="$$(xcrun vtool -arch "$$arch" -show-build "$(RELEASE_APP)/Contents/MacOS/$(NAME)" | awk '/minos/ {print $$2}')"; \
+	    test "$$target" = "$$minimum" || { echo "$$arch targets $$target but Info.plist requires $$minimum"; exit 1; }; \
+	done
 	@strip -S -x "$(RELEASE_APP)/Contents/MacOS/$(NAME)"
 	@id="$$(./scripts/distribution-keychain.sh identity)" || exit 1; \
 	./scripts/sign-app.sh "$(RELEASE_APP)" --force --options runtime --timestamp $(if $(DIST_KEYCHAIN),--keychain "$(DIST_KEYCHAIN)") --sign "$$id" && \

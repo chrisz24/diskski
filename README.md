@@ -34,8 +34,8 @@ The rules live in [`Sources/DiskskiKit/Safety.swift`](Sources/DiskskiKit/Safety.
 - Scanning and cleanup run locally. Sparkle contacts the update server to check for releases and download updates.
 
 ## Requirements
-- macOS 26 or later on Apple silicon (release builds are arm64; Intel Macs can build from source).
-- To build from source: Xcode 26.4 or later (Swift 6.3+).
+- macOS 15 Sequoia or later. The same download runs natively on Apple silicon and Intel Macs.
+- To build from source: Xcode 26.3 or later (Swift 6.2+).
 - **Full Disk Access** (recommended): without it macOS hides some folders, so System Data is shown as a lower bound (marked ≥).
 
 ## Install

@@ -1,9 +1,9 @@
-// swift-tools-version: 6.3
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "Diskski",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v15)],
     products: [
         .executable(name: "Diskski", targets: ["Diskski"]),
         .library(name: "DiskskiKit", targets: ["DiskskiKit"]),

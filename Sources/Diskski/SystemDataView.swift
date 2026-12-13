@@ -278,11 +278,11 @@ private struct DownloadedAssetControls: View {
                 Button("Rescan", systemImage: "arrow.clockwise") { model.startScan() }
                     .disabled(!model.canScan)
             }
-            destination("Apple Intelligence & Siri", icon: "sparkles",
+            destination(intelligenceTitle, icon: "sparkles",
                         hint: intelligenceHint,
                         url: URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!)
             destination("Downloaded voices", icon: "waveform",
-                        hint: "In Accessibility › Read & Speak, click ⓘ beside System voice, then the voice name. Swipe left on a downloaded voice and choose Delete.",
+                        hint: voiceHint,
                         url: URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent")!)
             destination("Dictionaries", icon: "book",
                         hint: "In Dictionary › Settings, uncheck sources you don’t use.",
@@ -299,7 +299,24 @@ private struct DownloadedAssetControls: View {
         }
     }
 
+    private var voiceHint: String {
+        if #available(macOS 26, *) {
+            return "In Accessibility › Read & Speak, click ⓘ beside System voice, then the voice name. Swipe left on a downloaded voice and choose Delete."
+        }
+        return "In Accessibility › Spoken Content, open System voice to manage downloaded voices."
+    }
+
+    private var intelligenceTitle: String {
+        #if arch(x86_64)
+        return "Siri"
+        #else
+        if #available(macOS 15.1, *) { return "Apple Intelligence & Siri" }
+        return "Siri"
+        #endif
+    }
+
     private var intelligenceHint: String {
+        if intelligenceTitle == "Siri" { return "Open Siri in System Settings to turn it off or change its voice." }
         if #available(macOS 27, *) {
             return "In System Settings › Siri, choose Turn Off Siri and confirm. This also turns off Siri AI."
         }

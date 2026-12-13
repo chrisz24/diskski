@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-13
+- Diskski now runs on macOS 15 Sequoia and later. One universal download supports Apple silicon and Intel Macs.
+- The System Data shortcuts now show instructions for Sequoia’s Spoken Content settings and Siri on Intel Macs.
+
 ## 0.1.2 — 2026-12-13
 - Choose **Diskski → Check for Updates…** to check for new versions without leaving the app.
 - Open **Diskski → Settings** to change daily checks, automatic installation and beta releases.

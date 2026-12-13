@@ -9,7 +9,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -21,3 +25,11 @@ jobs:
           swift --version
       - name: Build and test (warnings are errors)
         run: make check
+      - name: Run the bundled scanner on a temporary folder
+        run: |
+          sw_vers -productVersion
+          uname -m
+          make app CONFIG=debug CODESIGN_IDENTITY=-
+          fixture="$(mktemp -d)"
+          echo test > "$fixture/file.txt"
+          dist/Diskski.app/Contents/MacOS/Diskski --report "$fixture" 2>&1 | grep -F '1 files'
