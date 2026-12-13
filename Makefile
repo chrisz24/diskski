@@ -10,6 +10,7 @@ BUNDLE_ID   ?= com.zikopoulos.diskski
 VERSION     ?= $(shell cat VERSION 2>/dev/null || echo 0.0.0)
 BUILD       := $(shell date +%Y%m%d%H%M)
 CONFIG      := release
+SPARKLE     := .build/artifacts/sparkle/Sparkle
 
 BUILD_DIR   := .build/$(CONFIG)
 DIST        := dist
@@ -59,9 +60,12 @@ bundle: build
 	@printf 'APPL????' > "$(CONTENTS)/PkgInfo"
 	@cp Resources/AppIcon.icns "$(CONTENTS)/Resources/AppIcon.icns"
 
+	@mkdir -p "$(CONTENTS)/Frameworks"
+	@ditto "$(SPARKLE)/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$(CONTENTS)/Frameworks/Sparkle.framework"
+	@cp "$(SPARKLE)/LICENSE" "$(CONTENTS)/Resources/Sparkle-LICENSE.txt"
+
 app: bundle
-	@codesign --force --options runtime --timestamp=none --sign "$(CODESIGN_IDENTITY)" \
-	    --entitlements Resources/Diskski.entitlements "$(APP)"
+	@./scripts/sign-app.sh "$(APP)" --force --options runtime --timestamp=none --sign "$(CODESIGN_IDENTITY)"
 	@echo "built $(APP) ($(VERSION), signed: $(CODESIGN_IDENTITY))"
 
 # A Developer ID build for other Macs: tested, hardened runtime, secure timestamp, zipped the way
@@ -70,8 +74,7 @@ release: check
 	@$(MAKE) --no-print-directory bundle APP="$(RELEASE_APP)"
 	@strip -S -x "$(RELEASE_APP)/Contents/MacOS/$(NAME)"
 	@id="$$(./scripts/distribution-keychain.sh identity)" || exit 1; \
-	codesign --force --options runtime --timestamp $(if $(DIST_KEYCHAIN),--keychain "$(DIST_KEYCHAIN)") --sign "$$id" \
-	    --entitlements Resources/Diskski.entitlements "$(RELEASE_APP)" && \
+	./scripts/sign-app.sh "$(RELEASE_APP)" --force --options runtime --timestamp $(if $(DIST_KEYCHAIN),--keychain "$(DIST_KEYCHAIN)") --sign "$$id" && \
 	echo "signed $(RELEASE_APP) with '$$id'"
 	@codesign --verify --deep --strict --verbose=1 "$(RELEASE_APP)"
 	@rm -f "$(RELEASE_ZIP)"
@@ -148,3 +151,16 @@ notarize-dmg:
 	xcrun stapler validate "$(RELEASE_DMG)"
 	spctl -a -t open --context context:primary-signature -vv "$(RELEASE_DMG)"
 	@cd "$(RELEASE_DIR)" && shasum -a 256 "$(NAME)-$(VERSION).dmg" > "$(NAME)-$(VERSION).dmg.sha256"
+
+# Generate the mirror's manifest from the final, stapled ZIP.
+.PHONY: update-manifest
+UPDATE_MANIFEST_TOOL ?= make_update_manifest.py
+update-manifest:
+	@xcrun stapler validate "$(RELEASE_APP)"
+	@codesign --verify --deep --strict "$(RELEASE_APP)"
+	@python3 -I "$(UPDATE_MANIFEST_TOOL)" --version "$(VERSION)" \
+	    --build "$$(plutil -extract CFBundleVersion raw "$(RELEASE_APP)/Contents/Info.plist")" \
+	    --min-os "$$(plutil -extract LSMinimumSystemVersion raw "$(RELEASE_APP)/Contents/Info.plist")" \
+	    --changelog CHANGELOG.md --asset "$(RELEASE_ZIP):macos:sparkle" \
+	    --sparkle-sign --sign-update "$(SPARKLE)/bin/sign_update" -o "$(RELEASE_DIR)/update.json"
+	@swift scripts/verify-update.swift "$(RELEASE_DIR)"

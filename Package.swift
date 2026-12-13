@@ -8,11 +8,15 @@ let package = Package(
         .executable(name: "Diskski", targets: ["Diskski"]),
         .library(name: "DiskskiKit", targets: ["DiskskiKit"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+    ],
     targets: [
         .executableTarget(
             name: "Diskski",
-            dependencies: ["DiskskiKit"],
-            path: "Sources/Diskski"
+            dependencies: ["DiskskiKit", .product(name: "Sparkle", package: "Sparkle")],
+            path: "Sources/Diskski",
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         // Scanner, safety rules, cleaner and size accounting. No UI and no AppKit, so it's fully testable.
         .target(

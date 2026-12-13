@@ -4,6 +4,7 @@ import DiskskiKit
 
 @main
 struct DiskskiApp: App {
+    @StateObject private var updates = AppUpdater()
     @State private var model = AppModel()
 
     init() {
@@ -37,6 +38,7 @@ struct DiskskiApp: App {
                     #if DEBUG || DISKSKI_DIAGNOSTICS
                     if CaptureRunner.directory != nil { await CaptureRunner.run(model: model); return }
                     #endif
+                    updates.start(model: model)
                     await model.launch()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -46,6 +48,10 @@ struct DiskskiApp: App {
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updates.check() }
+                    .disabled(!updates.canCheck || model.busy)
+            }
             CommandGroup(replacing: .undoRedo) {
                 Button(model.lastMove.isEmpty ? "Undo" : "Undo Move to Trash") { Task { await model.undoLastMove() } }
                     .keyboardShortcut("z", modifiers: .command)
@@ -62,6 +68,7 @@ struct DiskskiApp: App {
                 }
             }
         }
+        Settings { UpdateSettings(updates: updates) }
     }
 }
 

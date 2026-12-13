@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — 2026-12-13
+- Choose **Diskski → Check for Updates…** to check for new versions without leaving the app.
+- Open **Diskski → Settings** to change daily checks, automatic installation and beta releases.
+- Updates use Sparkle and signed downloads. Disk scans stay on your Mac.
+
 ## 0.1.1 — 2026-12-13
 - Install by dragging Diskski onto Applications in the new disk image.
 - Open Siri, voice, dictionary and font controls from System Data, then rescan to check disk usage.

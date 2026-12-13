@@ -41,5 +41,17 @@
 	<string>__NAME__ measures disk usage.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>__NAME__ measures disk usage.</string>
+	<!-- In-app updates (Sparkle). Builds are signed with the private half of SUPublicEDKey, so the
+	     server hosting the feed cannot ship an update of its own. A fork needs its own pair. -->
+	<key>SUFeedURL</key>
+	<string>https://updates.chrisziko.net/diskski/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>mO/IDI5okH/Vq8Ji1x5zB4s0j28U9MD+znnBL5UNGSk=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
 </dict>
 </plist>

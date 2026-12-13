@@ -31,7 +31,7 @@ The rules live in [`Sources/DiskskiKit/Safety.swift`](Sources/DiskskiKit/Safety.
 ## How it works
 - Scans `/System/Volumes/Data` with `fts(3)` in parallel. Sizes are space actually used on disk (allocated blocks); hard links are counted once.
 - Reads volume figures from `diskutil` and local snapshots from `tmutil`, so the categories reconcile with what macOS reports. Anything the scan couldn't see shows as "Not measured".
-- Everything runs locally. Diskski makes **no network connections**.
+- Scanning and cleanup run locally. Sparkle contacts the update server to check for releases and download updates.
 
 ## Requirements
 - macOS 26 or later on Apple silicon (release builds are arm64; Intel Macs can build from source).
@@ -44,6 +44,9 @@ The rules live in [`Sources/DiskskiKit/Safety.swift`](Sources/DiskskiKit/Safety.
 1. Download `Diskski-<version>.dmg` from [Releases](https://github.com/chrisz24/diskski/releases).
 2. Open the disk image and drag **Diskski** onto the **Applications** shortcut.
 3. Eject the disk image and open Diskski from Applications.
+
+### Updates
+If you have 0.1.0 or 0.1.1, install the new DMG once. Starting with 0.1.2, choose **Diskski → Check for Updates…** to check manually. In **Diskski → Settings**, you can turn daily checks off, enable automatic installation or opt into beta releases.
 
 ### Build from source
 ```sh
@@ -99,6 +102,11 @@ make notarize-dmg NOTARY_PROFILE=notary  # submit the DMG, staple and update its
 
 Logs: `log stream --predicate 'subsystem == "com.zikopoulos.diskski"'` (use your own `BUNDLE_ID` if you changed it). Every move, refusal and Empty Trash is logged.
 
+### In-app update feed
+After notarizing the app, run `make update-manifest UPDATE_MANIFEST_TOOL=/path/to/make_update_manifest.py` with the update host’s manifest generator and the Sparkle signing key in your login keychain. This verifies the signature, archive digest and version. Attach the final ZIP and `update.json` to the GitHub release alongside the DMG and checksum. The mirror imports these into the [Diskski appcast](https://updates.chrisziko.net/diskski/appcast.xml). Never replace the ZIP after signing it.
+
+Forks should use their own bundle identifier, feed URL and EdDSA key pair. Update the feed check in `scripts/verify-update.swift` accordingly.
+
 ## Uninstall
 1. Quit Diskski and delete **Diskski.app** (or run `make uninstall` for a source build).
 2. Delete the saved scan: `rm -rf ~/Library/Application\ Support/Diskski`.
@@ -115,8 +123,8 @@ Logs: `log stream --predicate 'subsystem == "com.zikopoulos.diskski"'` (use your
 | `make release`: "No 'Developer ID Application' signing identity found" | You need a Developer ID certificate (Apple Developer Program). For your own Mac, use `make run` instead. |
 
 ## Privacy
-- Diskski reads file names and sizes on your Mac and keeps them on your Mac. Nothing is uploaded, and there is no analytics or telemetry.
-- The last scan (names and sizes only, no file contents) is saved in `~/Library/Application Support/Diskski/last-scan.bin`.
+- Diskski reads file names and sizes on your Mac and keeps them on your Mac. Scan results stay local. There are no analytics or telemetry.
+- The last scan (file metadata, no file contents) is saved in `~/Library/Application Support/Diskski/last-scan.bin`.
 - It runs `diskutil` and `tmutil` read-only to get volume and snapshot figures.
 
 ## Limitations
