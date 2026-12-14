@@ -1,0 +1,56 @@
+name: Signed release launch
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version without v (published or draft)
+        type: string
+        required: true
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - name: Download the signed installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="Diskski-${TAG#v}.dmg"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$file" -p "$file.sha256"
+          shasum -a 256 -c "$file.sha256"
+          mkdir mount
+          hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mount" "$file"
+          trap 'hdiutil detach "$PWD/mount"' EXIT
+          ditto mount/Diskski.app Diskski.app
+          codesign --verify --strict --deep --all-architectures Diskski.app
+          test "$(plutil -extract CFBundleShortVersionString raw Diskski.app/Contents/Info.plist)" = "${TAG#v}"
+      - name: Launch the shipped executable
+        run: |
+          set -euo pipefail
+          sw_vers -productVersion
+          uname -m
+          ./Diskski.app/Contents/MacOS/Diskski >"$RUNNER_TEMP/launch.log" 2>&1 &
+          pid=$!
+          for i in {1..20}; do
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+              grep -E 'dyld|Library not loaded|Symbol not found|Reason:|Expected in:|Fatal error|abort|exception' "$RUNNER_TEMP/launch.log" | head -c 3000 || true
+              echo "::error::Diskski exited during startup"
+              exit 1
+            fi
+          done
+          kill "$pid"
+          echo "Signed app survived startup"
